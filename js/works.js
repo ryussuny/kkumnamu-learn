@@ -25,7 +25,9 @@
     artAdd: function (pid, item) {
       var list = W.artList(pid);
       if (list.length >= MAX_ART) return 'full';
-      list.push({ id: 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), d: KN.today(), name: String(item.name || '그림').slice(0, 12), pic: item.pic || '', img: item.img });
+      var id, n = 0;   /* 같은 순간에 여러 장을 저장해도 번호가 겹치지 않게(겹치면 하나를 지울 때 둘이 같이 지워졌다) */
+      do { id = 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) + (n ? n.toString(36) : ''); n++; } while (list.some(function (x) { return x.id === id; }));
+      list.push({ id: id, d: KN.today(), name: String(item.name || '그림').slice(0, 12), pic: item.pic || '', img: item.img });
       return KN.ls.set(key(pid), JSON.stringify(list)) ? '' : 'quota';
     },
     artRemove: function (pid, id) {
@@ -48,7 +50,9 @@
     /* '' 성공 / 'full' 20곡 가득 */
     songAdd: function (p, name, ins, seq) {
       if (p.songs.length >= MAX_SONG) return 'full';
-      p.songs.push({ id: 's' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), name: String(name || '내 노래').slice(0, 12), d: KN.today(), ins: ins, seq: seq });
+      var id, n = 0;   /* 노래도 같은 이유로 번호가 겹치지 않게 */
+      do { id = 's' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) + (n ? n.toString(36) : ''); n++; } while (p.songs.some(function (x) { return x.id === id; }));
+      p.songs.push({ id: id, name: String(name || '내 노래').slice(0, 12), d: KN.today(), ins: ins, seq: seq });
       return '';
     },
     songRemove: function (p, id) { p.songs = p.songs.filter(function (s) { return s.id !== id; }); }

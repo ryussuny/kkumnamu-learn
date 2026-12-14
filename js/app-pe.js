@@ -6,7 +6,7 @@
   var HONEST = '이 앱은 말하는 소리를 들을 수 없어요. 녹음도 하지 않아요. "말했어요" 버튼은 스스로 확인하는 버튼이고, 발음을 채점하지 않아요.';
   var HANGUL = '한글 표기는 비슷한 소리일 뿐 정확한 발음이 아니에요. 소리 듣기 버튼으로 꼭 들어 보세요.';
 
-  function S() { return store.get(); }
+  function S() { return store.get().settings; }   /* 부모 프로필·마지막 부모는 설정(settings)에 있다 — 맨 위 저장 상태가 아니다 */
   PE.active = function () { return cur.parentId ? PE.find(S(), cur.parentId) : null; };
   PE.tagOf = function (r, it) {
     if (r.pe.mode === 'review') return '부모 영어 · 틀렸던 문제 복습';
@@ -18,19 +18,28 @@
 
   /* ---- 들어가기 · 부모 프로필 ---- */
   acts.topareng = function () {
+    cur.peFrom = 'parent';   /* 비밀번호를 거친 부모 화면에서 들어옴 */
     var s = S(), p = cur.parentId && PE.find(s, cur.parentId);
     if (p) return A.go('pehome');
     if (s.parents.length === 1) { cur.parentId = s.parents[0].id; s.parentLast = cur.parentId; A.save(); return A.go('pehome'); }
     A.go('pewho');
   };
+  /* 첫 화면의 부모 프로필 타일에서 들어옴: 비밀번호 없이 부모 영어까지만. 나갈 때는 첫 화면으로 돌아가고 부모 관리 화면(비밀번호)은 지나지 않는다 */
+  acts.pefirst = function (t) {
+    var p = PE.find(S(), t.getAttribute('data-id')); if (!p) return A.go('profiles');
+    cur.peFrom = 'profiles'; cur.parentId = p.id; S().parentLast = p.id; A.save(); A.go('pehome');
+  };
+  acts.pewho = function () { A.go('pewho'); };   /* 부모 영어 홈의 "프로필 바꾸기" 칩 */
+  acts.peexit = function () { A.go(cur.peFrom === 'parent' ? 'parent' : 'profiles'); };
   views.pewho = function () {
-    var s = S(), h = A.top('부모 영어 · 누가 공부해요?', 'toparent');
+    var s = S(), canDel = cur.peFrom === 'parent', h = A.top('부모 영어 · 누가 공부해요?', 'peexit');
     h += '<p class="sm">엄마·아빠가 각자 기록을 따로 가져요. 이름이나 별명만 쓰세요(10글자까지). 기록은 이 기기에만 저장돼요.</p>';
     h += s.parents.map(function (p) {
       return '<div class="card"><div class="row between"><button class="btn big grow" data-act="pepick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>' +
-        '<button class="btn small danger" data-act="pedel" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' 지우기">지우기</button></div></div>';
+        (canDel ? '<button class="btn small danger" data-act="pedel" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' 지우기">지우기</button>' : '') + '</div></div>';
     }).join('') || '<div class="card center">아직 부모 프로필이 없어요. 아래에서 만들어 주세요.</div>';
-    if (s.parents.length < 6) h += '<label class="f" for="pn">새 부모 프로필 이름</label><input class="t" id="pn" maxlength="10" autocomplete="off" placeholder="예: 엄마, 아빠"><div class="gap2"><button class="btn big green" data-act="peadd">만들기</button></div>';
+    if (!canDel) h += '<p class="sm gap2">프로필 지우기는 부모 메뉴(비밀번호) 안의 부모 영어에서 해요.</p>';
+    if (s.parents.length < PE.MAXP) h += '<label class="f" for="pn">새 부모 프로필 이름</label><input class="t" id="pn" maxlength="10" autocomplete="off" placeholder="예: 엄마, 아빠"><div class="gap2"><button class="btn big green" data-act="peadd">만들기</button></div>';
     A.render(h);
   };
   acts.pepick = function (t) { cur.parentId = t.getAttribute('data-id'); S().parentLast = cur.parentId; A.save(); A.go('pehome'); };
@@ -41,7 +50,7 @@
     S().parents.push(p); cur.parentId = p.id; S().parentLast = p.id; A.save(); A.go('pehome'); A.toast(p.name + ' 프로필을 만들었어요.');
   };
   acts.pedel = function (t) {
-    var p = PE.find(S(), t.getAttribute('data-id')); if (!p) return;
+    var p = PE.find(S(), t.getAttribute('data-id')); if (!p || cur.peFrom !== 'parent') return;   /* 지우기는 비밀번호를 거친 곳에서만 */
     A.sheet('<h2>' + esc(p.name) + ' 프로필을 지울까요?</h2><p class="gap">이 프로필의 부모 영어 기록(레슨 점수, 복습 목록, 엄마 회화 별)이 사라지고 되돌릴 수 없어요. 먼저 부모 화면에서 백업을 해 두면 좋아요.</p><div class="row gap2"><button class="btn soft grow" data-sa="no">취소</button><button class="btn danger grow" data-sa="pdy" data-id="' + esc(p.id) + '">지우기</button></div>');
     A.sheetActs.no = A.closeSheet;
     A.sheetActs.pdy = function (b) {
@@ -56,7 +65,7 @@
   views.pehome = function () {
     var p = me(); if (!p) return;
     var rec = PE.recommended(p), due = PE.due(p).length, recIdx = PE.levels.indexOf(rec);
-    var h = A.top('부모 영어', 'toparent', '<button class="chip pwho" data-act="pewho" aria-label="프로필 바꾸기">' + esc(p.name) + ' ▾</button>');
+    var h = A.top('부모 영어', 'peexit', '<button class="chip pwho" data-act="pewho" aria-label="프로필 바꾸기">' + esc(p.name) + ' ▾</button>');
     h += '<p class="sm">하루 한 레슨(약 10분)이면 충분해요. 하루 빠져도 괜찮아요. 끝낸 레슨은 70% 이상 맞힌 레슨이에요.</p>' + note(HONEST);
     if (!KN.canSpeak()) h += '<div class="banner same gap">이 기기에서는 영어 소리가 나오지 않아요. 글자를 읽으며 연습해요.</div>';
     if (due) h += '<div class="gap"><button class="btn big" data-act="pereview">틀렸던 문제 복습 (' + due + '개 기다려요)</button></div>';

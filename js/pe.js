@@ -279,6 +279,7 @@
     do { id = 'q' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) + (n++ ? n : ''); } while (s && s.parents && PE.find(s, id));
     return PE.cleanOne({ id: id, name: name, created: KN.today() });
   };
+  PE.MAXP = MAXP;   /* 부모 프로필 최대 수(화면에서도 같은 값을 쓴다) */
   PE.find = function (s, id) { for (var i = 0; i < s.parents.length; i++) if (s.parents[i].id === id) return s.parents[i]; return null; };
 
   /* ---- 진행 ---- */

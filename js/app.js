@@ -83,9 +83,9 @@
   var views = {};
 
   views.start = function () {
-    var s = store.get();
-    if (!s.profiles.length) return go('welcome');
-    if (s.profiles.length === 1) { cur.pid = s.profiles[0].id; s.last = cur.pid; return go('home'); }   /* 아이가 한 명이면 바로 그 아이 홈 */
+    var s = store.get(), np = (s.settings.parents || []).length;   /* 부모 프로필(부모 영어)도 첫 화면에 나온다 */
+    if (!s.profiles.length && !np) return go('welcome');
+    if (s.profiles.length === 1 && !np) { cur.pid = s.profiles[0].id; s.last = cur.pid; return go('home'); }   /* 아이가 한 명이면 바로 그 아이 홈 */
     go('profiles');
   };
 
@@ -123,11 +123,13 @@
 
   views.profiles = function () {
     cur.pid = null; cur.restAt = 0; cur.restExtra = 0;
-    var s = store.get();
+    var s = store.get(), ps = s.settings.parents || [];
     var html = '<div class="center gap"><h1>누가 공부할까요?</h1></div>';
     if (!s.profiles.length) html += '<div class="card gap2 center"><p>아직 아이 프로필이 없어요.</p><div class="gap"><button class="btn big" data-act="begin">프로필 만들기</button></div></div>';
-    else html += '<div class="pgrid gap2">' + s.profiles.map(function (p) {
+    if (s.profiles.length || ps.length) html += '<div class="pgrid gap2">' + s.profiles.map(function (p) {
       return '<button class="pbtn" data-act="pick" data-id="' + p.id + '">' + KN.ui.avatar(p, 'lg') + '<span>' + esc(p.name) + '</span><small>' + pgrade(p.grade) + ' · 레벨 ' + KN.rewards.level(p.xp) + '</small></button>';
+    }).join('') + ps.map(function (p) {   /* 어른 프로필: 캐릭터 대신 동그라미, "어른용" 표시. 눌러서 부모 영어로 (비밀번호 없음) */
+      return '<button class="pbtn padult" data-act="pefirst" data-id="' + esc(p.id) + '"><span class="padv" aria-hidden="true">부모</span><span>' + esc(p.name) + '</span><small>어른용 · 부모 영어</small></button>';
     }).join('') + '</div>';
     html += '<div class="gap2 center"><button class="btn soft" data-act="parent">부모 메뉴</button></div>';
     render(html);
@@ -820,9 +822,19 @@
 
   views.newprofile = function (o) {
     o = o || {};
-    var st = { name: '', grade: 0, ch: '' };
+    var st = { kind: 'child', name: '', grade: 0, ch: '' };
+    function kindBtn(k, label) { return '<button class="gchip kchip' + (st.kind === k ? ' on' : '') + '" data-act="nk" data-k="' + k + '" aria-pressed="' + (st.kind === k) + '">' + label + '</button>'; }
     function draw() {
-      var h = (o.first ? '<div class="center gap"><h1>아이 프로필 만들기</h1></div>' : top('프로필 추가', 'toparent'));
+      var h = (o.first ? '<div class="center gap"><h1>프로필 만들기</h1></div>' : top('프로필 추가', 'toparent'));
+      h += '<label class="f">누구의 프로필이에요?</label><div class="chips kinds">' + kindBtn('child', '아이') + kindBtn('parent', '엄마·아빠(부모)') + '</div>';
+      if (st.kind === 'parent') {   /* 부모: 이름만. 학년·캐릭터 없음 */
+        h += '<label class="f" for="nm">이름이나 별명 (10글자까지)</label><input class="t" id="nm" maxlength="10" autocomplete="off" value="' + esc(st.name) + '" placeholder="예: 엄마, 아빠">';
+        h += '<p class="sm gap">부모 영어(알파벳부터 일상·육아 회화)를 하루 10분씩 공부하는 프로필이에요. 학년이나 캐릭터는 없어요. 기록은 아이 기록과 따로, 이 기기 안에만 저장돼요.</p>';
+        h += '<div class="gap2"><button class="btn big green" data-act="mkp">만들기</button></div>';
+        render(h);
+        var pin = document.getElementById('nm'); pin.addEventListener('input', function () { st.name = pin.value; });
+        return;
+      }
       h += '<label class="f" for="nm">별명 (실명 대신, 8글자까지)</label><input class="t" id="nm" maxlength="8" autocomplete="off" value="' + esc(st.name) + '" placeholder="예: 하늘이">';
       h += '<label class="f">학년</label><div class="chips">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (g) { return '<button class="gchip' + (st.grade === g ? ' on' : '') + '" data-act="ng" data-g="' + g + '">' + pgrade(g) + '</button>'; }).join('') + '</div>';
       h += '<label class="f">캐릭터 고르기</label><div class="cgrid">' + KN.chars.map(function (c) { return '<button class="cpick' + (st.ch === c.id ? ' on' : '') + '" data-act="nc" data-c="' + c.id + '">' + KN.ui.avatar({ char: c.id, deco: { bg: 'bg-pink' } }) + '<span>' + esc(c.name) + '</span></button>'; }).join('') + '</div>';
@@ -830,6 +842,22 @@
       render(h);
       var inp = document.getElementById('nm'); inp.addEventListener('input', function () { st.name = inp.value; });
     }
+    acts.nk = function (t) {
+      var k = t.getAttribute('data-k'); if (k !== 'child' && k !== 'parent') return;
+      var inp = document.getElementById('nm'); if (inp) st.name = inp.value;
+      st.kind = k; if (k === 'child') st.name = st.name.slice(0, 8);   /* 아이 별명은 8글자까지 */
+      draw();
+    };
+    acts.mkp = function () {
+      var name = (document.getElementById('nm').value || '').trim();
+      if (!name) return toast('이름을 써 주세요.');
+      var cfg = store.get().settings, PE = KN.pe;
+      if (!PE) return toast('부모 영어를 불러오지 못했어요.');
+      if (cfg.parents.length >= PE.MAXP) return toast('부모 프로필은 ' + PE.MAXP + '명까지 만들 수 있어요.');
+      var p = PE.newParent(name, cfg); if (!p) return toast('이름을 다시 써 주세요.');
+      cfg.parents.push(p); cfg.parentLast = p.id; cur.parentId = p.id; cur.peFrom = o.first ? 'profiles' : 'parent';
+      save(); go('pehome'); toast(p.name + ' 프로필을 만들었어요.');
+    };
     acts.ng = function (t) { st.grade = +t.getAttribute('data-g'); st.name = document.getElementById('nm').value; draw(); };
     acts.nc = function (t) { st.ch = t.getAttribute('data-c'); st.name = document.getElementById('nm').value; draw(); };
     acts.mk = function () {

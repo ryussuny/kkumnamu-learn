@@ -109,7 +109,7 @@
       if (!x || typeof x !== 'object' || !KINDS.indexOf || KINDS.indexOf(x.kind) < 0) return null;
       var subjIds = KN.subjects.map(function (s) { return s.id; });
       return {
-        id: String(x.id || 'q' + Date.now().toString(36)).slice(0, 24), kind: x.kind, subj: x.kind !== 'stamps' && subjIds.indexOf(x.subj) >= 0 ? x.subj : '',
+        id: KN.safeId(x.id, 'q' + Date.now().toString(36)), kind: x.kind, subj: x.kind !== 'stamps' && subjIds.indexOf(x.subj) >= 0 ? x.subj : '',
         target: int(x.target, 1, 200, 5), text: String(x.text == null ? '' : x.text).replace(/[<>]/g, '').trim().slice(0, 20), start: DATE.test(String(x.start)) ? x.start : today(),
         reached: DATE.test(String(x.reached)) ? x.reached : null, given: DATE.test(String(x.given)) ? x.given : null
       };

@@ -58,6 +58,9 @@
   /* 간단한 해시(부모 PIN 용 — 보안 장치가 아니라 화면 가림 수준) */
   KN.hash = function (s) { var h = 5381; s = 'kn:' + s; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h >>> 0); };
 
+  /* 화면 속성(data-id 등)에 그대로 들어가는 id 를 영문·숫자·_- 만 남긴다(가져온 백업 파일이 마음대로 쓴 값 방어) */
+  KN.safeId = function (s, fallback) { s = String(s == null ? '' : s).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24); return s || fallback; };
+
   /* 안전한 localStorage */
   KN.ls = {
     get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },

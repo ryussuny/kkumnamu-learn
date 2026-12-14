@@ -193,5 +193,16 @@
     });
   };
 
+  /* 따라 말하기(영어 회화): 소리 내어 말한 뒤 '말했어요'를 누른다. 마이크로 녹음하지 않고 맞고 틀림도 없다. */
+  KN.qui.echo = function (host, q, ctx, done) {
+    host.innerHTML = '<div class="echo"><p class="sm">① 소리 듣기를 눌러 들어요(소리가 안 나오면 글자를 읽어요). ② 크게 소리 내어 따라 말해요. 녹음하지 않아요.</p><button class="btn big green" id="echob">말했어요!</button></div>';
+    var locked = false;
+    host.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('#echob'); if (!b || locked) return;
+      locked = true; b.disabled = true;
+      done({ score: 1, given: 'spoken', title: '잘했어요!', text: ' 소리 내어 말해 보는 것이 가장 좋은 연습이에요.' });
+    });
+  };
+
   if (typeof module !== 'undefined') module.exports = KN;
 })(typeof window !== 'undefined' ? window : globalThis);

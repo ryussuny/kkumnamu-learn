@@ -75,7 +75,7 @@
 
     /* 판이 끝났을 때. results[i] = {score: 0~1, hint?}  */
     finish: function (p, round, results) {
-      var today = KN.today(), items = round.items, node = round.node || { subj: 'review', unit: 'review', tier: 1, i: -1 };
+      var today = KN.today(), items = round.items, node = round.node || (round.convo ? { subj: 'eng', unit: 'convo', tier: 1, i: -1 } : { subj: 'review', unit: 'review', tier: 1, i: -1 });
       var isReview = !round.node;
       var score = 0, total = items.length;
       results.forEach(function (r) { score += r.score; });

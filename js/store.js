@@ -14,7 +14,8 @@
       pos: {}, nodes: {}, rounds: [], wrong: [], graduated: 0,
       today: { d: KN.today(), sec: 0 }, limitMin: KN.defaultLimit(grade), voice: grade <= 3,
       days: {}, goal: { plays: 3, min: 0 }, songs: [],
-      stickers: [], gifts: [], promises: [], rw: { stamps: 0, gifts: 0, grad: 0 }
+      stickers: [], gifts: [], promises: [], rw: { stamps: 0, gifts: 0, grad: 0 },
+      plan: { start: KN.year ? KN.year.monday() : null, claimed: {} }, convo: {}
     };
   };
   /* 연구 권고(초1-2 20분 / 초3-4 30분 / 초5-6 40분 / 중 50분) */
@@ -31,6 +32,7 @@
       var okType = Array.isArray(bv) ? Array.isArray(pv) : (bv && typeof bv === 'object') ? (pv && typeof pv === 'object' && !Array.isArray(pv)) : typeof pv === typeof bv;
       if (pv == null || !okType) p[k] = bv;
     });
+    p.id = KN.safeId(p.id, base.id);
     p.grade = g; p.name = String(p.name || '친구').slice(0, 8); p.limitMin = Math.max(10, Math.min(120, Math.round(p.limitMin) || base.limitMin));
     if (!p.deco.bg) p.deco.bg = 'bg-pink';
     if (p.owned.indexOf('bg-pink') < 0) p.owned.push('bg-pink');
@@ -39,21 +41,34 @@
     p.songs = KN.works ? KN.works.cleanSongs(p.songs) : [];
     if (KN.days) p.days = hadDays ? KN.days.clean(p.days) : KN.days.migrate(p);   /* 없으면 rounds·today 로 채운다 */
     if (KN.prizes) KN.prizes.clean(p, hadRw);            /* 스티커·선물·약속·도장 수 */
+    p.convo = KN.convo ? KN.convo.clean(p.convo) : {};   /* 영어 회화 진행(별) */
+    if (KN.year) KN.year.clean(p);                       /* 1년 과정 주차 */
     if (p.deco.pet && p.owned.indexOf(p.deco.pet) < 0) p.deco.pet = null;
     return p;
   };
 
+  function dedupe(list) { var seen = {}; return list.filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; }).slice(0, 12); }
+
   KN.store = {
     load: function () {
       var raw = KN.ls.get(KEY);
-      try { S = raw ? JSON.parse(raw) : blank(); } catch (e) { S = blank(); }
-      if (!S || !Array.isArray(S.profiles)) S = blank();
-      if (!S.settings) S.settings = { voice: true };
-      S.profiles = S.profiles.filter(function (p) { return p && p.id && p.name; }).map(KN.fixProfile);
+      KN.store.recovered = false;
+      try { S = raw ? JSON.parse(raw) : blank(); } catch (e) { S = null; }
+      if (!S || typeof S !== 'object' || !Array.isArray(S.profiles)) {
+        /* 저장된 기록이 깨졌다: 덮어쓰기 전에 원본을 따로 남겨 두어 나중에 복구할 수 있게 한다 */
+        if (raw) { KN.ls.set(KEY + '.broken', raw); KN.store.recovered = true; }
+        S = blank();
+      }
+      if (!S.settings || typeof S.settings !== 'object') S.settings = { voice: true };
+      S.settings.mom = KN.convo ? KN.convo.clean(S.settings.mom) : {};
+      if (KN.pe) KN.pe.fixSettings(S.settings);   /* 부모 영어 프로필(옛 엄마 회화 별은 첫 프로필로 옮김) */
+      S.profiles = dedupe(S.profiles.filter(function (p) { return p && typeof p === 'object' && p.id && p.name; }).map(KN.fixProfile));
+      if (typeof S.pin !== 'string') S.pin = null;
+      if (S.last != null && !S.profiles.some(function (p) { return p.id === S.last; })) S.last = null;
       return S;
     },
     get: function () { return S || KN.store.load(); },
-    saveFailed: false, artLost: false,
+    saveFailed: false, artLost: false, recovered: false,
     save: function () { KN.store.saveFailed = !KN.ls.set(KEY, JSON.stringify(S)); },
     profile: function (id) { var s = KN.store.get(); for (var i = 0; i < s.profiles.length; i++) if (s.profiles[i].id === id) return s.profiles[i]; return null; },
     add: function (p) { KN.store.get().profiles.push(p); KN.store.save(); },
@@ -69,7 +84,8 @@
       var d = JSON.parse(text);
       if (!d || d.v !== 1 || !Array.isArray(d.profiles)) throw new Error('이 앱에서 내보낸 파일이 아니에요.');
       d.profiles.forEach(function (p) { if (!p || !p.id || !p.name || typeof p.grade !== 'number') throw new Error('프로필 정보가 올바르지 않아요.'); });
-      d.profiles = d.profiles.map(KN.fixProfile); d.pin = typeof d.pin === 'string' ? d.pin : null; d.settings = d.settings || { voice: true };
+      d.profiles.forEach(function (p) { if (typeof p.id !== 'string' || !/^[A-Za-z0-9_-]{1,24}$/.test(p.id)) throw new Error('프로필 번호가 올바르지 않아요.'); });
+      d.profiles = dedupe(d.profiles.map(KN.fixProfile)); d.last = null; d.pin = typeof d.pin === 'string' ? d.pin : null; d.settings = d.settings && typeof d.settings === 'object' ? d.settings : { voice: true }; d.settings.mom = KN.convo ? KN.convo.clean(d.settings.mom) : {}; if (KN.pe) KN.pe.fixSettings(d.settings);
       var art = d.art && typeof d.art === 'object' ? d.art : {}; delete d.art;
       var old = S ? S.profiles.map(function (p) { return p.id; }) : [];
       S = d; KN.store.save();

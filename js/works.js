@@ -18,7 +18,7 @@
     cleanArt: function (a) {
       if (!Array.isArray(a)) return [];
       return a.filter(function (x) { return x && typeof x.id === 'string' && typeof x.img === 'string' && x.img.indexOf(JPEG) === 0 && /^[A-Za-z0-9+/=]+$/.test(x.img.slice(JPEG.length)); })
-        .map(function (x) { return { id: x.id.slice(0, 24), d: /^\d{4}-\d{2}-\d{2}$/.test(String(x.d)) ? x.d : KN.today(), name: String(x.name || '그림').slice(0, 12), pic: x.pic ? String(x.pic).slice(0, 12) : '', img: x.img }; })
+        .map(function (x) { return { id: KN.safeId(x.id, 'a' + Math.floor(Math.random() * 1e8).toString(36)), d: /^\d{4}-\d{2}-\d{2}$/.test(String(x.d)) ? x.d : KN.today(), name: String(x.name || '그림').slice(0, 12), pic: x.pic ? String(x.pic).slice(0, 12) : '', img: x.img }; })
         .slice(-MAX_ART);
     },
     /* 저장: '' 성공 / 'full' 30장 가득 / 'quota' 저장 공간 부족 */
@@ -42,7 +42,7 @@
       if (!Array.isArray(a)) return [];
       return a.filter(function (s) { return s && typeof s.id === 'string' && Array.isArray(s.seq) && s.seq.length; }).map(function (s) {
         var seq = s.seq.filter(function (e) { return Array.isArray(e) && e[0] >= 0 && e[0] <= 7 && e[0] % 1 === 0 && isFinite(e[1]); }).slice(0, 80).map(function (e) { return [e[0], Math.max(0, Math.min(3000, Math.round(e[1])))]; });
-        return { id: s.id.slice(0, 24), name: String(s.name || '내 노래').slice(0, 12), d: /^\d{4}-\d{2}-\d{2}$/.test(String(s.d)) ? s.d : KN.today(), ins: ['piano', 'xylo', 'bell'].indexOf(s.ins) >= 0 ? s.ins : 'piano', seq: seq };
+        return { id: KN.safeId(s.id, 's' + Math.floor(Math.random() * 1e8).toString(36)), name: String(s.name || '내 노래').slice(0, 12), d: /^\d{4}-\d{2}-\d{2}$/.test(String(s.d)) ? s.d : KN.today(), ins: ['piano', 'xylo', 'bell'].indexOf(s.ins) >= 0 ? s.ins : 'piano', seq: seq };
       }).filter(function (s) { return s.seq.length; }).slice(0, MAX_SONG);
     },
     /* '' 성공 / 'full' 20곡 가득 */

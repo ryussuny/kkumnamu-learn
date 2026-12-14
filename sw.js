@@ -1,6 +1,6 @@
 /* 꿈나무 배움터 서비스 워커 — 모든 파일을 한 번 받아 두고 인터넷 없이 쓴다.
    (scripts/build-sw.js 가 이 파일을 sw.js 로 만든다. 직접 고치지 말고 template 을 고칠 것) */
-var VERSION = 'kn-2f5f183f78';
+var VERSION = 'kn-d09938c9ac';
 var ASSETS = [
  "./",
  "assets/chars/astronaut.png",
@@ -21,11 +21,15 @@ var ASSETS = [
  "assets/icon-512.png",
  "css/app.css",
  "index.html",
+ "js/app-convo.js",
+ "js/app-pe.js",
  "js/app.js",
  "js/bible-data.js",
  "js/bible-gen.js",
  "js/bible-verses.js",
  "js/brain-gen.js",
+ "js/convo-data.js",
+ "js/convo.js",
  "js/curriculum.js",
  "js/days.js",
  "js/draw-data.js",
@@ -40,6 +44,8 @@ var ASSETS = [
  "js/math-gen-4.js",
  "js/mathlib.js",
  "js/music-data.js",
+ "js/pe-data.js",
+ "js/pe.js",
  "js/prizes.js",
  "js/rewards.js",
  "js/stickers.js",
@@ -52,6 +58,8 @@ var ASSETS = [
  "js/ui-parts.js",
  "js/util.js",
  "js/works.js",
+ "js/year-plan.js",
+ "js/year.js",
  "manifest.json"
 ];
 

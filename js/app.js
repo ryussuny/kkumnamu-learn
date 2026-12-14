@@ -6,7 +6,10 @@
   var clock = null;
 
   /* ---------- 도구 ---------- */
-  function P() { return cur.pid ? store.profile(cur.pid) : null; }
+  function P() {
+    if (cur.view === 'round' && cur.round && ((cur.round.convo && cur.round.convo.mom) || cur.round.pe) && cur.mom) return cur.mom;   /* 엄마 회화 연습 중에는 임시 프로필(아이 기록에 안 섞임) */
+    return cur.pid ? store.profile(cur.pid) : null;
+  }
   function save() { store.save(); }
   function esc(s) { return KN.esc(s); }
   function render(html) { app.innerHTML = html; window.scrollTo(0, 0); }
@@ -41,6 +44,8 @@
     if (cur.mu) { cur.mu.destroy(); cur.mu = null; }
     if (cur.sp) { cur.sp.stop(); cur.sp = null; }
     cur.view = view; cur.va = arg;
+    app.className = (/^pe/.test(view) || (cur.cvmom && /^(convo|momresult)/.test(view))) ? 'adult' : '';   /* 부모 영어: 어른용 큰 글씨 */
+    if (view === 'home' || view === 'profiles' || view === 'parent') cur.cvmom = false;
     (views[view] || views.profiles)(arg);
   }
   function nodeLabel(n) { var u = KN.unit(n.unit); return u.name + (u.tiers > 1 ? ' ' + n.tier + '단계' : ''); }
@@ -141,12 +146,14 @@
     h += '<div class="row" style="gap:14px">' + KN.ui.avatar(p, 'lg') + '<div class="grow"><h1>' + esc(p.name) + '</h1><div class="sm">' + pgrade(p.grade) + ' · 레벨 ' + pr.lv + '</div><div class="lvbar gap"><span style="width:' + Math.round(100 * pr.cur / pr.need) + '%"></span></div><div class="sm">다음 레벨까지 ' + (pr.need - pr.cur) + '</div></div></div>';
     h += '<div class="bubble">' + esc(KN.say(p.char, 'hi', p.name, new Date().getDate() + p.rounds.length)) + '</div>';
     var streak = p.streak && p.streak.last === KN.today() ? p.streak.n : (p.streak && p.streak.last && KN.dayDiff(p.streak.last, KN.today()) === 1 ? p.streak.n : 0);
+    if (store.recovered) h += '<div class="banner same gap">저장된 기록이 깨져 있어서 새로 시작했어요. 깨진 원본은 이 기기에 따로 남겨 두었어요. 부모님께 알려 주세요.</div>';
     if (store.saveFailed) h += '<div class="banner same gap">이 브라우저에서는 기록을 저장할 수 없어요. (사생활 보호 모드이거나 저장 공간이 가득 찼을 수 있어요) 부모 화면에서 백업 파일을 자주 저장해 주세요.</div>';
     h += '<div class="row gap wrap"><span class="chip warm">' + (streak ? streak + '일째 공부 중' : '오늘 첫 공부를 시작해 봐요') + '</span><span class="chip">오늘 ' + KN.summary.todayMin(p) + '분 / 권장 ' + (p.limitMin || 30) + '분</span></div>';
     var gp = KN.days.progress(p), gw = Math.min(100, Math.round(100 * Math.max(gp.plays / gp.goalPlays, gp.min / gp.goalMin)));
     h += '<div class="card goalc gap"><div class="row between"><div><b>' + KN.days.dateLabel(KN.today()) + '</b><div class="sm" id="goaltx">오늘의 목표 · ' + (gp.plays > gp.goalPlays ? gp.plays + '판 (목표 ' + gp.goalPlays + '판)' : '판 ' + gp.plays + '/' + gp.goalPlays) + ' · ' + gp.min + '분 / ' + gp.goalMin + '분</div></div>' +
       '<div class="stamp' + (gp.done ? ' on' : '') + '" aria-label="' + (gp.done ? '오늘 도장을 받았어요' : '아직 도장이 없어요') + '">' + (gp.done ? '★<small>도장</small>' : '<small>도장 칸</small>') + '</div></div>' +
       '<div class="gbar"><span style="width:' + gw + '%"></span></div><div class="sm">' + (gp.done ? '오늘 목표를 채웠어요! 도장을 받았어요.' : gp.goalPlays + '판을 하거나 ' + gp.goalMin + '분을 채우면 도장을 받아요.') + '</div></div>';
+    h += weekCard(p);
     h += giftCard(p);
     KN.prizes.checkPromises(p);
     p.promises.filter(function (x) { return !x.given; }).forEach(function (pr) { h += promiseCard(p, pr); });
@@ -158,10 +165,12 @@
       return '<button class="sbtn" style="background:' + a.color + ';--c:' + a.dark + '" data-act="' + a.id + 'room" data-s="' + a.id + '"><span class="g">' + a.glyph + '</span><div><b>' + a.fun + '</b><br><span>' + (a.id === 'music' ? '건반 · 따라 치기 · 내 노래' : '그림판 · 색칠 놀이') + '</span></div></button>';
     }).join('') + '</div>';
     h += '<div class="row gap2 wrap"><button class="btn soft grow" data-act="review">다시 보기 (' + p.wrong.length + (due ? ', 오늘 ' + due : '') + ')</button><button class="btn soft grow" data-act="closet">꾸미기</button><button class="btn soft grow" data-act="badges">배지 ' + p.badges.length + '</button></div>';
+    h += '<div class="row gap wrap"><button class="btn soft grow" data-act="convo">영어 회화</button></div>';
     h += '<div class="row gap wrap"><button class="btn soft grow" data-act="stickers">스티커 책 ' + p.stickers.length + '/' + KN.stickers.length + '</button><button class="btn soft grow" data-act="archive">기록 보관함</button></div>';
     render(h);
   };
   acts.subj = function (t) { go('subject', t.getAttribute('data-s')); };
+  acts.convo = function () { go('convo'); };
 
   views.subject = function (sid) {
     var p = P(), s = KN.subject(sid), L = KN.ladder(sid), pos = KN.engine.pos(p, sid), here = L[pos];
@@ -213,7 +222,8 @@
   function startRound(round) {
     cur.round = round; cur.idx = 0; cur.results = []; cur.view = 'round'; closeSheet();
     var tt = document.getElementById('toast'); if (tt) tt.remove();
-    startClock();
+    app.className = round.pe || (round.convo && round.convo.mom) ? 'adult' : '';
+    if (!(round.convo && round.convo.mom) && !round.pe) startClock();
     showQ();
   }
   function dotsHtml() {
@@ -228,7 +238,7 @@
   function showQ() {
     var p = P(), r = cur.round, it = r.items[cur.idx], q = it.q;
     var sid = q.subj || r.unit.subj, sub = KN.subject(sid) || KN.subject('math');
-    var tag = r.node ? nodeLabel(r.node) : '다시 보기';
+    var tag = r.node ? nodeLabel(r.node) : r.pe ? KN.pe.tagOf(r, it) : r.convo ? '영어 회화 · ' + KN.convo.mode(r.convo.mode).name : '다시 보기';
     if (it.review === 'mix') tag += ' · 앞 단계 복습';
     else if (it.review) tag += ' · 틀렸던 문제';
     var hearBtn = '';
@@ -248,7 +258,11 @@
     if (q.say) KN.speak(q.say.text, q.say.lang || 'en-US'); else KN.speak(KN.speakable(q), 'ko-KR');
   };
   acts.quit = function () {
-    confirmSheet('그만할까요?', '지금까지 푼 내용은 기록되지 않아요.', '그만하기', function () { go(cur.round && cur.round.node ? 'subject' : 'home', cur.round && cur.round.node ? cur.round.node.subj : undefined); }, true);
+    confirmSheet('그만할까요?', '지금까지 푼 내용은 기록되지 않아요.', '그만하기', function () {
+      if (cur.round && cur.round.pe) return acts.peback();
+      if (cur.round && cur.round.convo) return acts.cvback();
+      go(cur.round && cur.round.node ? 'subject' : 'home', cur.round && cur.round.node ? cur.round.node.subj : undefined);
+    }, true);
   };
   function answered(q, res) {
     cur.results.push(res);
@@ -258,6 +272,7 @@
     var praise;
     if (ok) praise = (run >= 3 && run % 3 === 0) ? pick(KN.rewards.praiseStreak, cur.idx) : pick(KN.rewards.praiseRight, cur.idx);
     else praise = pick(KN.rewards.praiseWrong, cur.idx);
+    if (cur.round.pe) praise = '';   /* 부모 영어는 어른 말투: 칭찬 문구 없이 맞고 틀림만 */
     var body = ok ? '<b>맞았어요!</b>' + esc(praise) + (q.explain ? '<div class="qexplain">' + KN.rich(q.explain) + '</div>' : '')
       : '<b>아쉬워요. 정답은 ' + (q.kind === 'num' || q.kind === 'choice' || q.kind === 'order' ? KN.showAns(q.answer) : esc(q.answerText || '')) + '</b>' + esc(praise) + (q.explain ? '<div class="qexplain">' + KN.rich(q.explain) + '</div>' : '');
     var good = ok;
@@ -269,14 +284,23 @@
   function pick(arr, i) { return arr[(i * 7 + cur.results.length) % arr.length]; }
   acts.next = function () {
     if (cur.idx < cur.round.items.length - 1) { cur.idx++; showQ(); return; }
+    var cv = cur.round.convo;
+    if (cur.round.pe) { var pp = KN.pe.active(), psum = KN.pe.finish(pp, cur.round, cur.results); save(); return go('peresult', psum); }
+    if (cv && cv.mom) {            /* 엄마 코스: 아이 기록·보상 없이 설정에만 별을 남긴다 */
+      var sc = 0; cur.results.forEach(function (x) { sc += x.score; });
+      var rate = cur.results.length ? sc / cur.results.length : 0;
+      KN.convo.record(KN.pe.active().mom, cv.cid, cv.tid, cv.mode, KN.convo.starsOf(rate)); save();
+      return go('momresult', { rate: rate, score: sc, total: cur.results.length });
+    }
     var p = P(), sum = KN.engine.finish(p, cur.round, cur.results);
+    if (cv) KN.convo.record(p.convo, cv.cid, cv.tid, cv.mode, sum.stars);
     save(); go('result', sum);
   };
 
   views.result = function (sum) {
     var p = P(), r = cur.round, node = r.node, h = '';
     var pct = Math.round(sum.rate * 100);
-    h += '<div class="center gap"><h1>' + (r.node ? '한 판 끝!' : '다시 보기 끝!') + '</h1><div class="bigstars">' + [1, 2, 3].map(function (i) { return KN.ui.star(i <= sum.stars); }).join('') + '</div>' +
+    h += '<div class="center gap"><h1>' + (r.node ? '한 판 끝!' : r.convo ? '회화 연습 끝!' : '다시 보기 끝!') + '</h1><div class="bigstars">' + [1, 2, 3].map(function (i) { return KN.ui.star(i <= sum.stars); }).join('') + '</div>' +
       '<h2>' + Math.round(sum.score) + ' / ' + sum.total + ' 맞혔어요 (' + pct + '%)</h2><p class="gap">' + esc(KN.rewards.praiseEnd(sum.rate)) + '</p><div class="row gap" style="justify-content:center">' + KN.ui.avatar(p, 'sm') + '<div class="bubble" style="margin:0;text-align:left">' + esc(KN.say(p.char, sum.rate >= 0.6 ? 'great' : 'retry', p.name, p.rounds.length)) + '</div></div></div>';
     h += '<div class="stat3"><div><b>+' + sum.coins + '</b><span>코인</span></div><div><b>+' + sum.xp + '</b><span>경험치</span></div><div><b>' + sum.streak + '일</b><span>연속 공부</span></div></div>';
     if (node) {
@@ -297,12 +321,13 @@
     var wrongN = cur.results.filter(function (x, i) { return x.score < 0.999 && !r.items[i].q.noReview; }).length;
     if (wrongN) h += '<p class="sm gap">틀린 문제 ' + wrongN + '개는 내일부터 1일, 3일, 7일 간격으로 다시 나와요.</p>';
     h += '<div class="gap"><button class="btn soft" data-act="sharetoday">엄마·아빠에게 오늘 공부 보내기</button></div>';
-    h += '<div class="gap2"><button class="btn big" data-act="again">' + (node ? '한 판 더' : '홈으로') + '</button></div><div class="row gap"><button class="btn soft grow" data-act="' + (node ? 'tosubj' : 'tohome') + '">' + (node ? '단원 보기' : '홈') + '</button>' + (node ? '<button class="btn soft grow" data-act="tohome">홈으로</button>' : '') + '</div>';
+    h += '<div class="gap2"><button class="btn big" data-act="again">' + (node ? '한 판 더' : r.convo ? '한 번 더' : '홈으로') + '</button></div><div class="row gap"><button class="btn soft grow" data-act="' + (node ? 'tosubj' : r.convo ? 'cvback' : 'tohome') + '">' + (node ? '단원 보기' : r.convo ? '주제 보기' : '홈') + '</button>' + (node ? '<button class="btn soft grow" data-act="tohome">홈으로</button>' : '') + '</div>';
     render(h);
     if (cel) KN.fx.celebrate();
   };
   acts.again = function () {
     var p = P(), r = cur.round;
+    if (r.convo) return startRound(KN.convo.build(r.convo.cid, r.convo.tid, r.convo.mode, KN.seed(), { mom: r.convo.mom }));
     if (!r.node) return go('home');
     var node = KN.engine.node(p, r.node.subj);
     startRound(KN.engine.build(p, node, KN.seed()));
@@ -663,10 +688,87 @@
       '<div class="sumrow"><span class="k">오늘 공부</span><b>' + S.todayMin(p) + '분</b><span class="sm">(' + dy.plays + '판)</span></div>' +
       '<div class="sumrow"><span class="k">이번 주</span><b>' + wk.days + '일</b><span class="sm">공부했어요</span></div>' + dots +
       '<div class="chips gap">' + subj + '</div>' +
+      '<div class="sumrow"><span class="k">1년 과정</span><b>' + KN.year.week(p) + '주차</b><span class="sm">끝낸 주 ' + KN.year.doneWeeks(p) + '/52</span><button class="btn small soft" style="margin-left:auto" data-act="ychg" data-id="' + p.id + '">주차 변경</button></div>' +
       '<div class="sumrow"><span class="k">이번 주 받은 스티커</span><b>' + KN.prizes.weekStickers(p) + '개</b><span class="sm">(모두 ' + p.stickers.length + '개)</span></div>' + promiseSum(p) +
       '<div class="sumrow"><span class="k">다시 볼 문제</span><b>' + p.wrong.length + '개</b>' + (lb ? '<span class="k" style="margin-left:auto">최근 배지</span><b>' + esc(lb) + '</b>' : '') + '</div>' +
       '<div class="row gap wrap"><button class="btn small green grow" style="flex-basis:100%" data-act="sendrec" data-id="' + p.id + '">기록 보내기</button><button class="btn small soft grow" data-act="record" data-id="' + p.id + '">기록 보기</button><button class="btn small soft grow" data-act="manage" data-id="' + p.id + '">관리</button><button class="btn small soft grow" data-act="pset" data-id="' + p.id + '">설정</button></div></div>';
   }
+
+  /* ---------- 1년 과정: 이번 주 카드 · 진도표 · 부모 주차 변경 ---------- */
+  function planNodeLabel(unit, tier) { var u = KN.unit(unit); return u ? u.name + (u.tiers > 1 ? ' ' + tier + '단계' : '') : unit; }
+  function playedToday(p, s) { var r = p.days && p.days[KN.today()]; return !!(r && r.subj && r.subj[s] > 0); }
+  function weekCard(p) {
+    var Y = KN.year, pr = Y.progress(p), today = Y.today(p), pct = Math.round(100 * pr.played / pr.total), h;
+    h = '<div class="card weekc gap" id="weekcard"><div class="row between"><div><b>이번 주 · ' + pr.w + '주차' + (pr.def.ch ? ' ★구간 도전' : '') + '</b><div class="sm">' + esc(pr.def.theme) + '</div></div><span class="chip warm" id="weekct">' + pr.played + '/' + pr.total + '판</span></div>' +
+      '<div class="gbar"><span style="width:' + pct + '%"></span></div>';
+    if (Y.finished(p)) h += '<div class="banner lv">1년 과정을 모두 지났어요! 부모 화면에서 처음부터 다시 시작할 수 있어요.</div>';
+    h += '<div class="sm">오늘의 할 일</div>';
+    if (!today.length) h += '<p class="sm">오늘은 쉬는 날이에요. 다시 보기나 음악·그림 놀이를 해 봐요.</p>';
+    else h += '<div class="ytasks">' + today.map(function (s) {
+      var r = pr.rows.filter(function (x) { return x.subj === s; })[0];
+      return '<button class="ytask' + (playedToday(p, s) ? ' on' : '') + '" data-act="yplay" data-s="' + s + '" data-u="' + r.unit + '" data-t="' + r.tier + '"><b>' + esc(KN.funName(s)) + '</b><span>' + esc(planNodeLabel(r.unit, r.tier)) + (playedToday(p, s) ? ' ✓' : '') + '</span></button>';
+    }).join('') + '</div>';
+    var rv = pr.rows.filter(function (r) { return r.ru !== r.unit || r.rt !== r.tier; });
+    if (rv.length) h += '<div class="sm gap">지난주 복습</div><div class="ytasks">' + rv.map(function (r) {
+      return '<button class="ytask rv" data-act="yplay" data-s="' + r.subj + '" data-u="' + r.ru + '" data-t="' + r.rt + '"><b>' + esc(KN.funName(r.subj)) + '</b><span>' + esc(planNodeLabel(r.ru, r.rt)) + '</span></button>';
+    }).join('') + '</div>';
+    var rtx = '코인 ' + (pr.reward.coins || 0) + '개' + (pr.reward.stamp ? ' + 도장 1개' : '');
+    if (pr.done && !pr.claimed) h += '<div class="gap"><button class="btn big green" data-act="yclaim">이번 주 보상 받기 (' + rtx + ')</button></div>';
+    else if (pr.claimed) h += '<div class="sm gap">이번 주 보상을 받았어요 ★</div>';
+    else h += '<div class="sm gap">이번 주 판 수를 다 채우면 보상을 받아요: ' + rtx + '</div>';
+    h += '<div class="row gap2 gap"><button class="btn soft small grow" data-act="yearmap">1년 진도표 (' + Y.doneWeeks(p) + '/52주)</button></div></div>';
+    return h;
+  }
+  acts.yplay = function (t) {
+    var p = P(), s = t.getAttribute('data-s'), i = KN.year.index(s, t.getAttribute('data-u'), +t.getAttribute('data-t'));
+    if (i < 0) return toast('이 단계를 찾지 못했어요.');
+    cur.subj = s; startRound(KN.engine.build(p, KN.ladder(s)[i], KN.seed()));
+  };
+  acts.yclaim = function () {
+    var p = P(), r = KN.year.claim(p);
+    if (!r) return;
+    save();
+    toast('이번 주 보상! 코인 ' + r.coins + '개' + (r.stamp ? ' + 도장 1개' + (r.sticker ? ' + 새 스티커 ' + r.sticker.name : '') : ''));
+    KN.fx.celebrate(); go('home');
+  };
+  acts.yearmap = function () { go('yearmap'); };
+  views.yearmap = function () {
+    var p = P(), Y = KN.year, cw = Y.week(p), mark = { done: '★', cur: '●', past: '○', future: '' };
+    var h = top('1년 과정 진도표', 'tohome', pills(p)) + '<p class="sm">' + pgrade(p.grade) + ' 52주 · 4주를 한 구간으로, 구간 끝 주마다 도전(점선 칸). 끝낸 주 ' + Y.doneWeeks(p) + '/52. 칸을 누르면 그 주의 계획을 볼 수 있어요.</p>';
+    for (var m = 0; m < 13; m++) {
+      h += '<div class="ymonth"><span class="ml">' + (m + 1) + '구간</span>';
+      for (var k = 1; k <= 4; k++) {
+        var w = m * 4 + k, st = Y.state(p, w), def = Y.def(p, w);
+        h += '<button class="ywk st-' + st + (def.ch ? ' ch' : '') + (w === cw ? ' now' : '') + '" data-act="ywk" data-w="' + w + '" aria-label="' + w + '주차' + (def.ch ? ' 구간 도전' : '') + '"><small>' + w + '</small><b>' + (def.ch && st !== 'done' ? '도전' : mark[st]) + '</b></button>';
+      }
+      h += '</div>';
+    }
+    h += '<div class="sm gap">★ 끝낸 주 · ● 이번 주 · ○ 못 채운 지난 주(언제든 다시 해도 돼요)</div>';
+    render(h);
+  };
+  acts.ywk = function (t) {
+    var p = P(), w = +t.getAttribute('data-w'), pr = KN.year.progress(p, w), rg = KN.year.range(p, w);
+    sheet('<h2>' + w + '주차' + (pr.def.ch ? ' · 구간 도전' : '') + '</h2><p class="sm">' + esc(pr.def.theme) + ' · ' + KN.days.dateLabel(rg[0]) + ' ~ ' + KN.days.dateLabel(rg[1]) + '</p>' +
+      pr.rows.map(function (r) { return '<div class="sumrow"><span class="k">' + esc(KN.funName(r.subj)) + '</span><b>' + r.have + '/' + r.need + '판</b><span class="sm">' + esc(planNodeLabel(r.unit, r.tier)) + (r.ru !== r.unit || r.rt !== r.tier ? ' · 복습 ' + esc(planNodeLabel(r.ru, r.rt)) : '') + '</span></div>'; }).join('') +
+      '<p class="sm gap">보상: 코인 ' + (pr.reward.coins || 0) + '개' + (pr.reward.stamp ? ' + 도장 1개' : '') + (pr.claimed ? ' (받음)' : '') + '</p><div class="gap"><button class="btn soft" data-sa="x">닫기</button></div>');
+    sheetActs.x = closeSheet;
+  };
+  /* 부모: 주차 변경 */
+  acts.ychg = function (t) {
+    var p = store.profile(t.getAttribute('data-id')), Y = KN.year;
+    function draw() {
+      var w = Y.week(p);
+      sheet('<h2>' + esc(p.name) + ' 학습 주차</h2><p class="sm">1년 과정(52주) 중 지금 몇 주차로 볼지 정해요. 공부 기록은 그대로 두고 계획 위치만 바뀌어요.</p>' +
+        '<div class="row gap2 gap"><button class="btn soft small" data-sa="m4">−4</button><button class="btn soft small" data-sa="m1">−1</button><b class="grow center" id="ywv">' + w + '주차</b><button class="btn soft small" data-sa="p1">+1</button><button class="btn soft small" data-sa="p4">+4</button></div>' +
+        '<p class="sm center">' + esc(Y.def(p, w).theme) + '</p>' +
+        '<div class="row gap2 gap"><button class="btn soft grow" data-sa="rs">처음부터 다시 (1주차)</button><button class="btn green grow" data-sa="x">닫기</button></div>');
+    }
+    function mv(n) { return function () { Y.setWeek(p, Y.week(p) + n); save(); draw(); }; }
+    sheetActs.m4 = mv(-4); sheetActs.m1 = mv(-1); sheetActs.p1 = mv(1); sheetActs.p4 = mv(4);
+    sheetActs.rs = function () { Y.restart(p); save(); draw(); };
+    sheetActs.x = function () { closeSheet(); go('parent'); };
+    draw();
+  };
 
   /* ---------- 기록 보내기 (사용자가 누를 때만. 앱이 몰래 보내지 않는다) ---------- */
   function shareText(text) {
@@ -706,6 +808,7 @@
     h += '<div class="gap"><button class="btn big green" data-act="addprofile">프로필 추가</button></div>';
     h += '<h3 class="gap2">백업과 복원</h3><p class="sm">기록은 이 기기에만 있어요. 기기를 바꾸거나 앱 데이터를 지우기 전에 내보내기로 파일을 저장해 두세요.</p>' +
       '<div class="row gap"><button class="btn soft grow" data-act="export">내보내기</button><button class="btn soft grow" data-act="import">가져오기</button></div>';
+    h += '<h3 class="gap2">부모 영어</h3><div class="card"><div class="sm">엄마·아빠가 기초 소리와 알파벳부터 일상·육아 회화까지 하루 10분씩 익히는 코스예요. 부모 프로필별로 기록하고, 아이 기록에는 들어가지 않아요. (프로필 ' + (s.settings.parents || []).length + '명)</div><div class="gap"><button class="btn big green" data-act="topareng">부모 영어 시작</button></div></div>';
     h += '<h3 class="gap2">축하 소리</h3><div class="gap"><button class="btn soft" id="sndb" data-act="sndtoggle">' + (s.settings.sound === false ? '축하 소리 꺼짐 (누르면 켜기)' : '축하 소리 켜짐 (누르면 끄기)') + '</button></div>';
     h += '<h3 class="gap2">비밀번호</h3><div class="gap"><button class="btn soft" data-act="changepin">비밀번호 바꾸기</button></div>';
     h += '<h3 class="gap2">안내</h3><div class="card sm">· 아이 실명·사진·음성은 받지 않아요. 별명만 써요.<br>' + (KN.bibleCredit && KN.hasBibleText() ? '· ' + esc(KN.bibleCredit) + '. 본문은 바꾸거나 자르지 않고 그대로 실었어요.<br>' : '') + '· 서버·광고·결제·로그인이 없고, 기록은 이 기기 안에만 저장돼요.<br>· 문제는 학습 연습용이에요. 성적이나 능력의 변화를 약속하지 않아요.<br>· 두뇌 게임은 연습하면 그 게임이 쉬워질 수 있어요.</div>';
@@ -775,7 +878,7 @@
     h += '<div class="card"><b>요약</b><div class="sm">레벨 ' + KN.rewards.level(p.xp) + ' · 별 ' + p.stars + ' · 코인 ' + p.coins + ' · 배지 ' + p.badges.length + '개<br>다시 보기 목록 ' + p.wrong.length + '개 (이겨낸 문제 ' + (p.graduated || 0) + '개)<br>오늘 공부 ' + Math.floor(((p.today && p.today.d === KN.today()) ? p.today.sec : 0) / 60) + '분</div></div>';
     h += '<h3 class="gap2">최근 기록</h3><div class="card"><table class="rec">' + p.rounds.slice(-10).reverse().map(function (r) {
       var u = KN.unit(r.unit);
-      return '<tr><td>' + esc(r.d.slice(5)) + '</td><td>' + esc(u ? u.name : '다시 보기') + (u && u.tiers > 1 ? ' ' + r.tier + '단계' : '') + '</td><td>' + Math.round(r.rate * 100) + '%</td></tr>';
+      return '<tr><td>' + esc(r.d.slice(5)) + '</td><td>' + esc(u ? u.name : r.unit === 'convo' ? '영어 회화' : '다시 보기') + (u && u.tiers > 1 ? ' ' + r.tier + '단계' : '') + '</td><td>' + Math.round(r.rate * 100) + '%</td></tr>';
     }).join('') + (p.rounds.length ? '' : '<tr><td>아직 기록이 없어요.</td></tr>') + '</table></div>';
     render(h);
   };
@@ -817,7 +920,7 @@
   });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { var p = P(); if (p) save(); } });
   window.addEventListener('pagehide', function () { var p = P(); if (p) save(); });
-  KN.app = { go: go, cur: cur, acts: acts, views: views, startRound: startRound };
+  KN.app = { go: go, cur: cur, acts: acts, views: views, startRound: startRound, render: render, top: top, pills: pills, sheet: sheet, closeSheet: closeSheet, sheetActs: sheetActs, toast: toast, save: save, P: P };
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(function () { /* 오프라인 캐시가 없어도 앱은 동작해요 */ });

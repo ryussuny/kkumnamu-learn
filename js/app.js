@@ -145,7 +145,7 @@
     var p = P(); if (!p) return go('profiles');
     var pr = KN.rewards.progress(p.xp), due = KN.engine.dueWrong(p).length;
     var h = '<div class="top"><button class="back" data-act="toprofiles" aria-label="프로필 바꾸기">‹</button><div class="grow"></div>' + pills(p) + '</div>';
-    h += '<div class="row" style="gap:14px">' + KN.ui.avatar(p, 'lg') + '<div class="grow"><h1>' + esc(p.name) + '</h1><div class="sm">' + pgrade(p.grade) + ' · 레벨 ' + pr.lv + '</div><div class="lvbar gap"><span style="width:' + Math.round(100 * pr.cur / pr.need) + '%"></span></div><div class="sm">다음 레벨까지 ' + (pr.need - pr.cur) + '</div></div></div>';
+    h += '<div class="row" style="gap:14px">' + KN.ui.avatar(p, 'lg') + '<div class="grow"><h1>' + esc(p.name) + '</h1><div class="sm">' + pgrade(p.grade) + ' · 레벨 ' + pr.lv + ' <button class="chip pwho" data-act="myedit" aria-label="이름·학년·캐릭터 바꾸기">바꾸기</button></div><div class="lvbar gap"><span style="width:' + Math.round(100 * pr.cur / pr.need) + '%"></span></div><div class="sm">다음 레벨까지 ' + (pr.need - pr.cur) + '</div></div></div>';
     h += '<div class="bubble">' + esc(KN.say(p.char, 'hi', p.name, new Date().getDate() + p.rounds.length)) + '</div>';
     var streak = p.streak && p.streak.last === KN.today() ? p.streak.n : (p.streak && p.streak.last && KN.dayDiff(p.streak.last, KN.today()) === 1 ? p.streak.n : 0);
     if (store.recovered) h += '<div class="banner same gap">저장된 기록이 깨져 있어서 새로 시작했어요. 깨진 원본은 이 기기에 따로 남겨 두었어요. 부모님께 알려 주세요.</div>';
@@ -309,7 +309,7 @@
       var L = KN.ladder(node.subj);
       if (sum.moved > 0) h += '<div class="banner up">다음 단계로 올라갔어요! → ' + esc(nodeLabel(L[sum.newPos])) + '</div>';
       else if (sum.moved < 0) h += '<div class="banner down">한 단계 쉬운 곳에서 다져 봐요 → ' + esc(nodeLabel(L[sum.newPos])) + '</div>';
-      else h += '<div class="banner same">이 단계에서 한 번 더 연습하면 다음 단계가 열려요. (85% 이상 맞히면 올라가요)</div>';
+      else h += '<div class="banner same">이 단계에서 한 번 더 연습해 봐요. 85% 이상 맞히면 다음 단계로 올라가요. 다른 단원은 언제든 골라서 해도 돼요.</div>';
     }
     var cel = sum.stars >= 3 || sum.stamp || sum.levelUp || sum.newBadges.length || sum.stickers.length || sum.promises.length;
     if (cel) h += '<div class="celeb" id="celeb">' + esc(sum.stamp ? '오늘 목표를 채웠어요! 꾸준히 해냈어요.' : sum.stars >= 3 ? '별 3개! 끝까지 집중해서 풀었어요.' : sum.levelUp ? '레벨이 올랐어요! 차근차근 쌓아 온 덕분이에요.' : sum.promises.length ? '약속을 채웠어요! 정말 꾸준했어요.' : '새로 받은 게 있어요! 열심히 한 덕분이에요.') + '</div>';
@@ -884,10 +884,35 @@
     sheetActs.lm = function () { p.limitMin = Math.max(10, p.limitMin - 5); save(); draw(); };
     sheetActs.lp = function () { p.limitMin = Math.min(120, p.limitMin + 5); save(); draw(); };
     sheetActs.vo = function () { p.voice = !p.voice; save(); draw(); };
-    sheetActs.gr = function (b) { p.grade = +b.getAttribute('data-g'); p.pos = {}; save(); draw(); };
+    sheetActs.gr = function (b) { KN.setGrade(p, +b.getAttribute('data-g')); save(); draw(); };   /* 기록은 그대로, 단계 위치는 학년별로 기억 */
     sheetActs.x = function () { closeSheet(); go('parent'); };
     sheetActs.del = function () {
       confirmSheet(p.name + ' 프로필을 지울까요?', '공부 기록, 별, 코인, 꾸미기가 모두 사라지고 되돌릴 수 없어요. 먼저 백업을 해 두면 좋아요.', '지우기', function () { store.remove(p.id); go('parent'); toast('지웠어요.'); }, true);
+    };
+    draw();
+  };
+
+  /* 아이 홈에서 비밀번호 없이: 이름·학년·캐릭터 바꾸기. 지우기·내보내기·가져오기·비밀번호·시간·읽어주기는 여기 없다(부모 화면 전용) */
+  acts.myedit = function () {
+    var p = P(); if (!p || cur.view !== 'home') return;
+    var st = { name: p.name, grade: p.grade, ch: KN.charOf(p.char).id };
+    function keepName() { var i = document.getElementById('en'); if (i) st.name = i.value; }
+    function draw() {
+      sheet('<h2>내 정보 바꾸기</h2>' +
+        '<label class="f" for="en">별명 (실명 대신, 8글자까지)</label><input class="t" id="en" maxlength="8" autocomplete="off" value="' + esc(st.name) + '">' +
+        '<label class="f">학년 (언제든 바꿔도 돼요. 기록은 그대로예요)</label><div class="chips">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (g) { return '<button class="gchip' + (st.grade === g ? ' on' : '') + '" data-sa="meg" data-g="' + g + '">' + pgrade(g) + '</button>'; }).join('') + '</div>' +
+        '<label class="f">캐릭터 고르기</label><div class="cgrid">' + KN.chars.map(function (c) { return '<button class="cpick' + (st.ch === c.id ? ' on' : '') + '" data-sa="mec" data-c="' + c.id + '">' + KN.ui.avatar({ char: c.id, deco: { bg: 'bg-pink' } }) + '<span>' + esc(c.name) + '</span></button>'; }).join('') + '</div>' +
+        '<div class="row gap2"><button class="btn soft grow" data-sa="mex">닫기</button><button class="btn green grow" data-sa="mes">저장</button></div>');
+    }
+    sheetActs.meg = function (b) { keepName(); var g = +b.getAttribute('data-g'); if (g >= 1 && g <= 9) st.grade = g; draw(); };
+    sheetActs.mec = function (b) { keepName(); var c = b.getAttribute('data-c'); if (KN.chars.some(function (x) { return x.id === c; })) st.ch = c; draw(); };
+    sheetActs.mex = closeSheet;
+    sheetActs.mes = function () {
+      keepName();
+      var name = String(st.name == null ? '' : st.name).replace(/[\x00-\x1f<>]/g, '').trim().slice(0, 8);
+      if (!name) return toast('별명을 써 주세요.');
+      var q = P(); if (!q || q.id !== p.id) return closeSheet();
+      q.name = name; q.char = st.ch; KN.setGrade(q, st.grade); save(); closeSheet(); go('home'); toast('바꿨어요.');
     };
     draw();
   };

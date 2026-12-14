@@ -11,13 +11,39 @@
       name: name, grade: grade, char: ch, created: KN.today(),
       xp: 0, coins: 0, stars: 0,
       streak: { last: null, n: 0 }, badges: [], owned: ['bg-pink'], deco: { bg: 'bg-pink', hat: null },
-      pos: {}, nodes: {}, rounds: [], wrong: [], graduated: 0,
+      pos: {}, posBy: {}, nodes: {}, rounds: [], wrong: [], graduated: 0,
       today: { d: KN.today(), sec: 0 }, limitMin: KN.defaultLimit(grade), voice: grade <= 3,
       days: {}, goal: { plays: 3, min: 0 }, songs: [],
       stickers: [], gifts: [], promises: [], rw: { stamps: 0, gifts: 0, grad: 0 },
       plan: { start: KN.year ? KN.year.monday() : null, claimed: {} }, convo: {}
     };
   };
+  /* 학년 바꾸기(어느 방향이든, 언제든). 지금 학년에서의 과목별 "지금 단계"를 posBy 에 적어 두고, 새 학년에서 적어 둔 것이 있으면 되살린다
+     (없으면 비워 둬서 engine.pos 가 새 학년의 시작 단계를 고른다). 기록·별·틀린 문제·배지·주차 따위는 건드리지 않는다. 바뀌었으면 true */
+  KN.setGrade = function (p, g) {
+    g = Math.round(Number(g));
+    if (!(g >= 1 && g <= 9) || g === p.grade) return false;
+    if (!p.posBy || typeof p.posBy !== 'object' || Array.isArray(p.posBy)) p.posBy = {};
+    var keep = {}, cur = p.pos && typeof p.pos === 'object' ? p.pos : {};
+    Object.keys(cur).forEach(function (k) { if (typeof cur[k] === 'number' && cur[k] >= 0) keep[k] = cur[k]; });
+    p.posBy[p.grade] = keep;
+    var back = p.posBy[g]; p.pos = {};
+    if (back && typeof back === 'object') Object.keys(back).forEach(function (k) { p.pos[k] = back[k]; });
+    p.grade = g;
+    return true;
+  };
+  function cleanPosBy(o) {
+    var out = {};
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+    Object.keys(o).forEach(function (g) {
+      var gi = Number(g), v = o[g];
+      if (!(gi >= 1 && gi <= 9) || gi !== Math.round(gi) || !v || typeof v !== 'object' || Array.isArray(v)) return;
+      out[gi] = {};
+      Object.keys(v).forEach(function (k) { var n = v[k]; if (/^[A-Za-z0-9_-]{1,20}$/.test(k) && typeof n === 'number' && isFinite(n) && n >= 0 && n <= 99999 && n === Math.round(n)) out[gi][k] = n; });
+      if (!Object.keys(out[gi]).length) delete out[gi];
+    });
+    return out;
+  }
   /* 연구 권고(초1-2 20분 / 초3-4 30분 / 초5-6 40분 / 중 50분) */
   KN.defaultLimit = function (grade) { return grade <= 2 ? 20 : grade <= 4 ? 30 : grade <= 6 ? 40 : 50; };
 
@@ -34,6 +60,7 @@
     });
     p.id = KN.safeId(p.id, base.id);
     p.grade = g; p.name = String(p.name || '친구').slice(0, 8); p.limitMin = Math.max(10, Math.min(120, Math.round(p.limitMin) || base.limitMin));
+    p.posBy = cleanPosBy(p.posBy);
     if (!p.deco.bg) p.deco.bg = 'bg-pink';
     if (p.owned.indexOf('bg-pink') < 0) p.owned.push('bg-pink');
     p.goal.plays = Math.max(1, Math.min(10, Math.round(Number(p.goal.plays)) || 3));

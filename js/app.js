@@ -127,11 +127,12 @@
     var html = '<div class="center gap"><h1>누가 공부할까요?</h1></div>';
     if (!s.profiles.length) html += '<div class="card gap2 center"><p>아직 아이 프로필이 없어요.</p><div class="gap"><button class="btn big" data-act="begin">프로필 만들기</button></div></div>';
     if (s.profiles.length || ps.length) html += '<div class="pgrid gap2">' + s.profiles.map(function (p) {
-      return '<button class="pbtn" data-act="pick" data-id="' + p.id + '">' + KN.ui.avatar(p, 'lg') + '<span>' + esc(p.name) + '</span><small>' + pgrade(p.grade) + ' · 레벨 ' + KN.rewards.level(p.xp) + '</small></button>';
+      return '<button class="pbtn" data-act="pick" data-id="' + p.id + '">' + KN.ui.avatar(p, 'lg') + '<span>' + esc(p.name) + '</span><small>' + pgrade(p.grade) + ' · 레벨 ' + KN.rewards.level(p.xp) + '</small><small>별 ' + p.stars + ' · 코인 ' + p.coins + '</small></button>';
     }).join('') + ps.map(function (p) {   /* 어른 프로필: 캐릭터 대신 동그라미, "어른용" 표시. 눌러서 부모 영어로 (비밀번호 없음) */
       return '<button class="pbtn padult" data-act="pefirst" data-id="' + esc(p.id) + '"><span class="padv" aria-hidden="true">부모</span><span>' + esc(p.name) + '</span><small>어른용 · 부모 영어</small></button>';
     }).join('') + '</div>';
-    html += '<div class="gap2 center"><button class="btn soft" data-act="parent">부모 메뉴</button></div>';
+    if (s.profiles.length > 1) html += '<p class="sm center gap2">한 기기를 함께 써도 별·코인·스티커·단계 기록은 친구마다 따로 쌓여요.</p>';
+    html += '<div class="gap2 center"><button class="btn soft" data-act="parent">부모 메뉴 (친구 추가·기록 관리)</button></div>';
     render(html);
   };
   acts.pick = function (t) { cur.pid = t.getAttribute('data-id'); store.get().last = cur.pid; go('home'); };
@@ -144,7 +145,7 @@
   views.home = function () {
     var p = P(); if (!p) return go('profiles');
     var pr = KN.rewards.progress(p.xp), due = KN.engine.dueWrong(p).length;
-    var h = '<div class="top"><button class="back" data-act="toprofiles" aria-label="프로필 바꾸기">‹</button><div class="grow"></div>' + pills(p) + '</div>';
+    var h = '<div class="top"><button class="back" data-act="toprofiles" aria-label="프로필 바꾸기">‹</button><button class="chip pwho" data-act="toprofiles">다른 친구로 바꾸기</button><div class="grow"></div>' + pills(p) + '</div>';
     h += '<div class="row" style="gap:14px">' + KN.ui.avatar(p, 'lg') + '<div class="grow"><h1>' + esc(p.name) + '</h1><div class="sm">' + pgrade(p.grade) + ' · 레벨 ' + pr.lv + ' <button class="chip pwho" data-act="myedit" aria-label="이름·학년·캐릭터 바꾸기">바꾸기</button></div><div class="lvbar gap"><span style="width:' + Math.round(100 * pr.cur / pr.need) + '%"></span></div><div class="sm">다음 레벨까지 ' + (pr.need - pr.cur) + '</div></div></div>';
     h += '<div class="bubble">' + esc(KN.say(p.char, 'hi', p.name, new Date().getDate() + p.rounds.length)) + '</div>';
     var streak = p.streak && p.streak.last === KN.today() ? p.streak.n : (p.streak && p.streak.last && KN.dayDiff(p.streak.last, KN.today()) === 1 ? p.streak.n : 0);
@@ -162,12 +163,12 @@
     h += '<div class="sgrid gap2">' + KN.subjects.map(function (s, i) {
       var L = KN.ladder(s.id); if (!L.length) return '';
       var n = KN.engine.node(p, s.id), u = KN.unit(n.unit);
-      return '<button class="sbtn' + (i === 4 ? ' wide' : '') + '" style="background:' + s.color + ';--c:' + s.dark + '" data-act="subj" data-s="' + s.id + '"><span class="g">' + s.glyph + '</span><div><b>' + s.fun + '</b><br><span>' + esc(u.name) + (u.tiers > 1 ? ' ' + n.tier + '단계' : '') + '</span></div></button>';
+      return '<button class="sbtn' + (i === 4 ? ' wide' : '') + '" style="background:' + s.color + ';--c:' + s.dark + '" data-act="subj" data-s="' + s.id + '"><span class="g">' + s.glyph + '</span><div><b>' + s.fun + '</b><br><span>' + (s.id === 'brain' ? '' : KN.gradeRange(u) + ' · ') + esc(u.name) + (u.tiers > 1 ? ' ' + n.tier + '단계' : '') + '</span></div></button>';
     }).join('') + KN.activities.map(function (a) {
       return '<button class="sbtn" style="background:' + a.color + ';--c:' + a.dark + '" data-act="' + a.id + 'room" data-s="' + a.id + '"><span class="g">' + a.glyph + '</span><div><b>' + a.fun + '</b><br><span>' + (a.id === 'music' ? '건반 · 따라 치기 · 내 노래' : '그림판 · 색칠 놀이') + '</span></div></button>';
     }).join('') + '</div>';
     h += '<div class="row gap2 wrap"><button class="btn soft grow" data-act="review">다시 보기 (' + p.wrong.length + (due ? ', 오늘 ' + due : '') + ')</button><button class="btn soft grow" data-act="closet">꾸미기</button><button class="btn soft grow" data-act="badges">배지 ' + p.badges.length + '</button></div>';
-    h += '<div class="row gap wrap"><button class="btn soft grow" data-act="convo">영어 회화</button></div>';
+    h += '<div class="row gap wrap"><button class="btn soft grow" data-act="convo">영어 회화</button><button class="btn soft grow" data-act="rewards">보상 안내·내역</button></div>';
     h += '<div class="row gap wrap"><button class="btn soft grow" data-act="stickers">스티커 책 ' + p.stickers.length + '/' + KN.stickers.length + '</button><button class="btn soft grow" data-act="archive">기록 보관함</button></div>';
     render(h);
   };
@@ -179,6 +180,10 @@
     cur.subj = sid;
     var h = top(s.fun, 'tohome', pills(p));
     h += '<div class="card" style="--c:' + s.dark + '"><div class="sm">지금 단계</div><h2>' + esc(nodeLabel(here)) + '</h2><div class="sm">' + KN.gradeRange(KN.unit(here.unit)) + '</div><div class="gap"><button class="btn big" style="background:' + s.dark + '" data-act="play" data-i="' + pos + '">이어서 하기</button></div></div>';
+    if (sid !== 'brain') {   /* 과목마다 수준을 따로 정한다(다른 과목·기록·별은 그대로) */
+      h += '<div class="card gap"><b>' + esc(s.name) + ' 수준 정하기</b><div class="sm">이 과목만 따로 정해요. 다른 과목은 그대로예요. 언제든 다시 바꿀 수 있고 기록·별은 지워지지 않아요.</div><div class="chips gap">' +
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (g) { return '<button class="gchip' + (here && KN.unit(here.unit).grade === g ? ' on' : '') + '" data-act="slv" data-g="' + g + '" aria-label="' + esc(s.name) + ' ' + pgrade(g) + ' 수준">' + pgrade(g) + '</button>'; }).join('') + '</div></div>';
+    }
     h += sid === 'brain' ? '<p class="sm gap">게임을 연습하면 그 게임이 점점 쉬워질 수 있어요. 85% 이상이면 다음 단계, 40% 이하면 한 단계 쉬운 곳으로 가요. 아무 게임이나 골라서 해도 좋아요.</p>' : '<p class="sm gap">한 판은 10문제예요. 85% 이상 맞히면 다음 단계, 40% 이하면 한 단계 쉬운 곳으로 가요. 아래에서 아무 단원이나 골라 앞 학년 복습이나 다음 학년 도전을 해도 좋아요.</p>';
     var lastG = null;
     var seen = {};
@@ -199,6 +204,12 @@
     render(h);
   };
   acts.tohome = function () { go('home'); };
+  acts.slv = function (t) {
+    var p = P(), sid = cur.subj, g = Math.round(Number(t.getAttribute('data-g')));
+    if (!p || !KN.subject(sid) || sid === 'brain' || !(g >= 1 && g <= 9)) return;
+    p.pos[sid] = KN.startIndex(sid, g); save();
+    go('subject', sid); toast(KN.subject(sid).name + ' 수준을 ' + pgrade(g) + '(으)로 바꿨어요.');
+  };
   acts.play = function (t) {
     var p = P(), L = KN.ladder(cur.subj), node = L[+t.getAttribute('data-i')];
     var round = KN.engine.build(p, node, KN.seed());
@@ -305,6 +316,7 @@
     h += '<div class="center gap"><h1>' + (r.node ? '한 판 끝!' : r.convo ? '회화 연습 끝!' : '다시 보기 끝!') + '</h1><div class="bigstars">' + [1, 2, 3].map(function (i) { return KN.ui.star(i <= sum.stars); }).join('') + '</div>' +
       '<h2>' + Math.round(sum.score) + ' / ' + sum.total + ' 맞혔어요 (' + pct + '%)</h2><p class="gap">' + esc(KN.rewards.praiseEnd(sum.rate)) + '</p><div class="row gap" style="justify-content:center">' + KN.ui.avatar(p, 'sm') + '<div class="bubble" style="margin:0;text-align:left">' + esc(KN.say(p.char, sum.rate >= 0.6 ? 'great' : 'retry', p.name, p.rounds.length)) + '</div></div></div>';
     h += '<div class="stat3"><div><b>+' + sum.coins + '</b><span>코인</span></div><div><b>+' + sum.xp + '</b><span>경험치</span></div><div><b>' + sum.streak + '일</b><span>연속 공부</span></div></div>';
+    h += '<p class="sm center gap">코인 = 맞힌 ' + Math.round(sum.score) + '개 + 별 ' + sum.stars + '개×2 · 경험치 = 맞힌 ' + Math.round(sum.score) + '개 + 별 ' + sum.stars + '개×10 · <button class="chip pwho" data-act="rewards">보상 안내 보기</button></p>';
     if (node) {
       var L = KN.ladder(node.subj);
       if (sum.moved > 0) h += '<div class="banner up">다음 단계로 올라갔어요! → ' + esc(nodeLabel(L[sum.newPos])) + '</div>';
@@ -370,6 +382,57 @@
     }).join(''));
   };
   acts.badges = function () { go('badges'); };
+
+  /* ---------- 보상 안내·내역: 무엇을 하면 무엇을 받는지, 지금 얼마나 모았는지, 최근 받은 것 (모두 이미 있는 기록에서 계산 — 저장 형식 변화 없음) ---------- */
+  function rwBar(label, have, need, note) {
+    var pct = need > 0 ? Math.max(0, Math.min(100, Math.round(100 * have / need))) : 0;
+    return '<div class="rwrow"><div class="row between"><b>' + esc(label) + '</b><span class="sm">' + have + ' / ' + need + '</span></div><div class="lvbar"><span style="width:' + pct + '%"></span></div><div class="sm">' + esc(note) + '</div></div>';
+  }
+  KN.rewardLog = function (p) {   /* 최근 받은 것 목록: [{d, k, text}] 최신순 */
+    var out = [];
+    p.rounds.forEach(function (r) {
+      var ok = Math.round(r.rate * r.n), st = r.st || 0, nm = r.unit === 'convo' ? '영어 회화' : r.subj === 'review' ? '다시 보기' : KN.funName(r.subj);
+      var t = nm + ' 한 판 · 별 ' + st + '개 · 코인 +' + (ok + st * 2) + ' · 경험치 +' + (st * 10 + ok);
+      if (r.nb && r.nb.length) t += ' · 새 배지 ' + r.nb.map(function (id) { var b = KN.rewards.badges.filter(function (x) { return x.id === id; })[0]; return b ? b.name : id; }).join(', ');
+      out.push({ d: r.d, o: r.t || 0, k: '판', text: t });
+    });
+    p.stickers.forEach(function (s) { var x = KN.sticker(s.id); out.push({ d: s.d, o: 0, k: '스티커', text: '스티커 「' + (x ? x.name : s.id) + '」' + ({ star3: ' (별 3개)', stamp: ' (하루 목표 도장)', grad: ' (이겨낸 문제)', gift: ' (선물 상자)' }[s.why] || '') }); });
+    p.gifts.forEach(function (g) { out.push({ d: g.d, o: 0, k: '선물', text: '선물 상자에서 ' + g.name }); });
+    p.promises.forEach(function (x) { if (x.given) out.push({ d: x.given, o: 0, k: '약속', text: '약속 보상 받음: ' + x.text }); });
+    out.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.o - a.o; });
+    return out;
+  };
+  views.rewards = function () {
+    var p = P(); if (!p) return go('profiles');
+    var Z = KN.prizes, pr = KN.rewards.progress(p.xp), gp = KN.days.progress(p);
+    var h = top('보상 안내·내역', 'tohome', pills(p));
+    h += '<div class="card"><b>지금 모은 것</b>' +
+      rwBar('레벨 ' + pr.lv, pr.cur, pr.need, '경험치가 차면 레벨이 올라가요. 레벨이 오르면 꾸미기 상점에서 살 수 있는 것이 늘어나요.') +
+      rwBar('오늘 목표', Math.min(gp.plays, gp.goalPlays), gp.goalPlays, '오늘 ' + gp.goalPlays + '판을 하거나 ' + gp.goalMin + '분을 채우면 도장 1개와 스티커 1개를 받아요.' + (gp.done ? ' (오늘 도장을 받았어요)' : '')) +
+      rwBar('선물 상자', Z.giftsReady(p) ? Z.GIFT_EVERY : p.rw.stamps % Z.GIFT_EVERY, Z.GIFT_EVERY, Z.giftsReady(p) ? '열 수 있는 선물 상자가 ' + Z.giftsReady(p) + '개 있어요!' : '도장 ' + Z.toGift(p) + '개를 더 모으면 선물 상자를 열어요. (도장 모두 ' + p.rw.stamps + '개)') +
+      rwBar('이겨낸 문제', (p.graduated || 0) % Z.GRAD_EVERY, Z.GRAD_EVERY, '틀렸던 문제를 세 번 맞혀 졸업시키는 문제 ' + Z.GRAD_EVERY + '개마다 스티커 1개를 받아요. (모두 ' + (p.graduated || 0) + '개)') +
+      rwBar('스티커 책', p.stickers.length, KN.stickers.length, '채워진 스티커는 스티커 책에서 볼 수 있어요.') +
+      rwBar('배지', p.badges.length, KN.rewards.badges.length, '조건을 채우면 저절로 받아요. 배지 화면에서 조건을 볼 수 있어요.') + '</div>';
+    h += '<div class="card"><b>무엇을 하면 무엇을 받나요?</b><table class="rec rwtab"><tr><th>하면</th><th>받는 것</th></tr>' +
+      '<tr><td>한 판에서 맞힌 문제</td><td>문제 1개당 코인 1개 · 경험치 1</td></tr>' +
+      '<tr><td>한 판의 별</td><td>90%↑ 별 3개 · 70%↑ 별 2개 · 40%↑ 별 1개<br>별 1개당 코인 2개 · 경험치 10</td></tr>' +
+      '<tr><td>별 3개를 받은 판</td><td>스티커 1개</td></tr>' +
+      '<tr><td>하루 목표 채우기</td><td>도장 1개 + 스티커 1개</td></tr>' +
+      '<tr><td>도장 ' + Z.GIFT_EVERY + '개</td><td>선물 상자 1개 (꾸미기·코인·특별 스티커)</td></tr>' +
+      '<tr><td>이겨낸 문제 ' + Z.GRAD_EVERY + '개</td><td>스티커 1개</td></tr>' +
+      '<tr><td>경험치 쌓기</td><td>레벨 업 · 꾸미기 상점 열림</td></tr>' +
+      '<tr><td>코인 모으기</td><td>꾸미기 상점에서 배경·모자·펫 사기</td></tr>' +
+      '<tr><td>여러 가지 달성</td><td>배지 ' + KN.rewards.badges.length + '가지</td></tr>' +
+      '<tr><td>부모가 정한 약속 채우기</td><td>부모가 정한 보상 (홈에 진행 카드)</td></tr></table>' +
+      '<p class="sm gap">틀려도 벌점은 없어요. 순위표도 없어요. 확률 뽑기도 없고, 선물 상자에서 나오는 순서는 항상 같아요.</p></div>';
+    var log = KN.rewardLog(p);
+    h += '<div class="card"><b>최근 받은 것</b>' + (log.length ? '<table class="rec rwlog">' + log.slice(0, 30).map(function (x) {
+      return '<tr><td>' + esc(x.d.slice(5)) + '</td><td><span class="chip">' + esc(x.k) + '</span></td><td>' + esc(x.text) + '</td></tr>';
+    }).join('') + '</table><p class="sm">최근 30건까지 보여요. 판 기록의 코인·경험치는 그 판의 점수로 다시 계산한 값이에요.</p>' : '<p class="sm gap">아직 받은 것이 없어요. 한 판을 해 보세요!</p>') + '</div>';
+    h += '<div class="row gap2 wrap gap"><button class="btn soft grow" data-act="stickers">스티커 책</button><button class="btn soft grow" data-act="badges">배지</button><button class="btn soft grow" data-act="closet">꾸미기</button></div>';
+    render(h);
+  };
+  acts.rewards = function () { go('rewards'); };
 
   /* ---------- 딩동 음악실 · 알록달록 그림방 ---------- */
   function merge(a, b) { var r = {}, k; for (k in a) r[k] = a[k]; for (k in b) r[k] = b[k]; return r; }

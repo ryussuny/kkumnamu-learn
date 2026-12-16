@@ -442,3 +442,10 @@ table.rec tr.dim td { color: #a9a0b8; }
 .kinds .kchip { flex: 1; min-height: 56px; font-size: 18px; }
 .pbtn.padult { background: #f1f4f8; border: 2px solid #dfe5ee; padding-top: 22px; }
 .padv { width: 96px; height: 96px; border-radius: 50%; background: #dfe5ee; color: #3d4b5c; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+
+/* 보상 안내·내역 */
+.rwrow { margin-top: 12px; }
+.rwrow .lvbar { margin: 4px 0; height: 12px; }
+.rwtab td:first-child { width: 38%; font-weight: 700; }
+.rwlog td { vertical-align: top; }
+.pbtn small + small { display: block; }
